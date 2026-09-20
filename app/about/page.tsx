@@ -41,7 +41,6 @@ export const metadata: Metadata = {
 
 const proof = [
   { value: site.credentials.established, label: "Trading since" },
-  { value: `${site.credentials.rating}★`, label: "Client rating" },
   { value: "A-rated", label: "Sponsor licence" },
 ];
 

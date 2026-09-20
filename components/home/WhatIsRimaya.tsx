@@ -5,7 +5,6 @@ import Counter from "@/components/ui/Counter";
 import ChevronLink from "@/components/ui/ChevronLink";
 import { Eyebrow } from "@/components/ui/SectionHeading";
 import { Stagger, StaggerItem } from "@/components/ui/Stagger";
-import { site } from "@/lib/site";
 
 /**
  * The points are deliberately authored as matched pairs — each pain on the left
@@ -38,8 +37,6 @@ type Stat = {
   suffix?: string;
   decimals?: number;
   label: string;
-  /** Makes the whole tile a link out to the public review profile. */
-  href?: string;
 };
 
 const stats: Stat[] = [
@@ -54,13 +51,6 @@ const stats: Stat[] = [
     suffix: "%",
     label: "Clients come for additional services",
     // sub: "They come back for more",
-  },
-  {
-    value: 4.4,
-    decimals: 1,
-    label: "Client rating",
-    href: site.trustpilot.reviewUrl,
-    // sub: "Rated by real clients"
   },
 ];
 
@@ -155,44 +145,21 @@ export default function WhatIsRimaya() {
         <div className="mt-16 border-t border-hairline pt-12">
           <Stagger
             as="ul"
-            className="mx-auto grid max-w-3xl grid-cols-3 gap-x-8 gap-y-10 text-center sm:gap-x-12"
+            className="mx-auto grid max-w-2xl grid-cols-2 gap-x-8 gap-y-10 text-center sm:gap-x-12"
           >
-          {stats.map((s) => {
-            const figure = (
-              <>
-                <p className="font-heading text-4xl font-semibold tracking-tight text-brand sm:text-5xl">
-                  <Counter
-                    value={s.value}
-                    suffix={s.suffix}
-                    decimals={s.decimals ?? 0}
-                  />
-                </p>
-                <p className="mt-3 text-sm font-semibold text-ink">{s.label}</p>
-                {/* <p className="mt-0.5 text-xs text-muted">{s.sub}</p> */}
-              </>
-            );
-
-            return (
-              <StaggerItem as="li" key={s.label}>
-                {s.href ? (
-                  // The tile itself is the link, with no visible caption, so
-                  // the aria-label is the only thing that tells a screen
-                  // reader where it goes.
-                  <a
-                    href={s.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={`${s.label}: ${s.value} out of 5 — read our reviews on Trustpilot`}
-                    className="block transition-opacity duration-200 hover:opacity-75"
-                  >
-                    {figure}
-                  </a>
-                ) : (
-                  figure
-                )}
-              </StaggerItem>
-            );
-          })}
+          {stats.map((s) => (
+            <StaggerItem as="li" key={s.label}>
+              <p className="font-heading text-4xl font-semibold tracking-tight text-brand sm:text-5xl">
+                <Counter
+                  value={s.value}
+                  suffix={s.suffix}
+                  decimals={s.decimals ?? 0}
+                />
+              </p>
+              <p className="mt-3 text-sm font-semibold text-ink">{s.label}</p>
+              {/* <p className="mt-0.5 text-xs text-muted">{s.sub}</p> */}
+            </StaggerItem>
+          ))}
           </Stagger>
         </div>
       </Container>

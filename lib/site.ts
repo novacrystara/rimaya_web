@@ -33,8 +33,7 @@ export const site = {
     // instagram: "https://www.instagram.com/", // TODO
   },
   trustpilot: {
-    // Public review profile — the fallback link inside every TrustBox, and
-    // where the 4.4 stat tile on the homepage points.
+    // Public review profile — the fallback link inside every TrustBox.
     reviewUrl: "https://uk.trustpilot.com/review/rimaya.co.uk",
     locale: "en-GB",
 
