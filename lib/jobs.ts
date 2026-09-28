@@ -1,312 +1,261 @@
-// Data-driven job board. Start simple with typed data so the homepage teaser,
-// listings, and detail pages all read from one source. Swap for a CMS / DB later
-// without changing the components.
+// The job board's single data source, now backed by Supabase (`public.jobs`).
+//
+// The `Job` type is the contract every component was already written against.
+// The database row is a different, richer shape, so this module owns the
+// mapping in one place — components never see a raw row. Pages call
+// `getJobs()` / `getJob(slug)`; both are cached through Next's fetch cache
+// (see `lib/supabase.ts`) so the board is fast and refreshes on its own.
 
-export type JobType =
-  | "Full Time"
-  | "Part Time"
-  | "Freelance"
-  | "Internship"
-  | "Temporary";
+import { supabaseSelect } from "@/lib/supabase";
 
+/**
+ * What the site renders. Optional fields are optional in the data too, and
+ * every consumer already guards them — a job missing a salary simply shows no
+ * salary badge.
+ */
 export interface Job {
   slug: string;
   title: string;
   company: string;
   location: string;
-  type: JobType;
+  /** Contract type as posted — "Permanent", "Contract", "Temporary", … Drives the filter chips. */
+  type: string;
+  /** "Full-time" / "Part-time" as posted. */
+  workingPattern?: string;
+  /** "On-site" / "Hybrid" / "Remote" as posted. */
+  arrangement?: string;
+  /** Convenience flag for the "Remote only" filter and badge. */
   remote: boolean;
+  /** Display string, already formatted (e.g. "£30,000 – £38,000 per year"). */
   salary?: string;
-  postedISO: string; // ISO date
+  postedISO: string;
+  closingISO?: string;
+  hours?: string;
+  reference?: string;
+  visaSponsorship?: string;
+  featured: boolean;
+  /** Category / sector — searchable and shown as a neutral badge. */
+  sector: string;
   summary: string;
   description: string[];
   responsibilities: string[];
   requirements: string[];
-  sector: string;
+  /** "Nice to have" — rendered only when present. */
+  desirable: string[];
+  benefits: string[];
+  rightToWork?: string;
+  equalOpportunities?: string;
+  howToApply?: string;
 }
 
-// NOTE: placeholder vacancies. Replace with the client's real live roles.
-export const jobs: Job[] = [
-  {
-    slug: "payroll-administrator-london",
-    title: "Payroll Administrator",
-    company: "Rimaya Client — Professional Services",
-    location: "London, UK",
-    type: "Full Time",
-    remote: false,
-    salary: "£28,000 – £34,000",
-    postedISO: "2026-07-10",
-    sector: "Finance & Accounting",
-    summary:
-      "Join a busy payroll team processing end-to-end payroll for multiple business clients.",
-    description: [
-      "We are looking for a detail-driven Payroll Administrator to support our growing payroll bureau.",
-      "You will process weekly and monthly payrolls accurately and on time, ensuring full compliance with HMRC requirements.",
-    ],
-    responsibilities: [
-      "Process end-to-end payroll for a portfolio of business clients",
-      "Handle starters, leavers, and statutory payments (SSP, SMP, SPP)",
-      "Submit RTI to HMRC and reconcile PAYE/NIC",
-      "Respond to client and employee payroll queries within SLA",
-    ],
-    requirements: [
-      "1+ years of payroll experience (bureau experience a plus)",
-      "Working knowledge of Sage, Xero, or QuickBooks payroll",
-      "Strong attention to detail and numeracy",
-      "Clear communicator, comfortable with deadlines",
-    ],
-  },
-  {
-    slug: "recruitment-consultant-manchester",
-    title: "Recruitment Consultant",
-    company: "Rimaya",
-    location: "Manchester, UK",
-    type: "Full Time",
-    remote: true,
-    salary: "£25,000 base + commission",
-    postedISO: "2026-07-08",
-    sector: "Recruitment",
-    summary:
-      "Drive temporary and permanent placements across our fastest-growing client sectors.",
-    description: [
-      "A 360° recruitment role for someone who loves building relationships and closing placements.",
-      "You will manage the full recruitment cycle, from client briefing to candidate offer.",
-    ],
-    responsibilities: [
-      "Source and screen candidates for temporary and permanent roles",
-      "Build and manage a portfolio of business clients",
-      "Manage the interview and offer process end to end",
-      "Keep the candidate database accurate and up to date",
-    ],
-    requirements: [
-      "Sales or recruitment experience preferred (not essential)",
-      "Confident communicator and natural relationship builder",
-      "Target-driven and resilient",
-      "Right to work in the UK",
-    ],
-  },
-  {
-    slug: "warehouse-operative-birmingham",
-    title: "Warehouse Operative",
-    company: "Rimaya Client — Logistics",
-    location: "Birmingham, UK",
-    type: "Temporary",
-    remote: false,
-    salary: "£11.90 – £13.50 per hour",
-    postedISO: "2026-07-12",
-    sector: "Logistics & Warehousing",
-    summary:
-      "Immediate temporary vacancies for reliable warehouse operatives with weekly pay.",
-    description: [
-      "We have ongoing temporary opportunities for warehouse operatives at a busy distribution centre.",
-      "Weekly pay, flexible shifts, and the potential for a permanent contract for strong performers.",
-    ],
-    responsibilities: [
-      "Pick, pack, and dispatch orders accurately",
-      "Load and unload deliveries safely",
-      "Keep the working area clean and organised",
-      "Meet daily productivity targets",
-    ],
-    requirements: [
-      "Ability to work on your feet for a full shift",
-      "Reliable and punctual",
-      "Previous warehouse experience helpful but not required",
-      "Right to work in the UK",
-    ],
-  },
-  {
-    slug: "hr-advisor-remote",
-    title: "HR Advisor",
-    company: "Rimaya Client — Technology",
-    location: "Remote (UK)",
-    type: "Full Time",
-    remote: true,
-    salary: "£35,000 – £42,000",
-    postedISO: "2026-07-05",
-    sector: "Human Resources",
-    summary:
-      "Support a scaling tech business with practical, people-first HR advice.",
-    description: [
-      "A generalist HR role for a fast-moving technology company.",
-      "You will be the first point of contact for managers on everything people-related.",
-    ],
-    responsibilities: [
-      "Advise managers on employee relations and policy",
-      "Support recruitment, onboarding, and performance reviews",
-      "Maintain accurate HR records and compliance",
-      "Help roll out people initiatives across the business",
-    ],
-    requirements: [
-      "CIPD Level 5 or equivalent experience",
-      "Solid grasp of UK employment law basics",
-      "Approachable, discreet, and organised",
-      "Comfortable working remotely",
-    ],
-  },
-  {
-    slug: "management-accountant-leeds",
-    title: "Management Accountant",
-    company: "Rimaya Client — Manufacturing",
-    location: "Leeds, UK",
-    type: "Full Time",
-    remote: false,
-    salary: "£45,000 – £52,000",
-    postedISO: "2026-07-14",
-    sector: "Finance & Accounting",
-    summary:
-      "Own the monthly management accounts for a growing manufacturing group.",
-    description: [
-      "A hands-on management accounting role with genuine influence over how the business reads its numbers.",
-      "You will own the month-end cycle and partner with operations to explain what the figures actually mean.",
-    ],
-    responsibilities: [
-      "Prepare monthly management accounts and variance analysis",
-      "Own budgeting and rolling forecasts with department heads",
-      "Report on stock, margin, and production costs",
-      "Support the year-end audit process",
-    ],
-    requirements: [
-      "ACCA / CIMA qualified or finalist",
-      "Management accounts experience in industry",
-      "Strong Excel and ERP familiarity",
-      "Confident presenting numbers to non-finance colleagues",
-    ],
-  },
-  {
-    slug: "care-assistant-bristol",
-    title: "Care Assistant",
-    company: "Rimaya Client — Healthcare",
-    location: "Bristol, UK",
-    type: "Part Time",
-    remote: false,
-    salary: "£12.60 – £14.20 per hour",
-    postedISO: "2026-07-13",
-    sector: "Health & Social Care",
-    summary:
-      "Flexible part-time care shifts with weekly pay and full training provided.",
-    description: [
-      "We are recruiting compassionate care assistants for residential settings across Bristol.",
-      "Shifts are flexible around your commitments, and full training is provided from day one.",
-    ],
-    responsibilities: [
-      "Support residents with daily living and personal care",
-      "Encourage independence, dignity, and wellbeing",
-      "Keep accurate care records for each shift",
-      "Work alongside nurses and senior carers",
-    ],
-    requirements: [
-      "A genuinely caring, patient manner",
-      "Enhanced DBS (or willingness to obtain one)",
-      "Experience welcome but not essential — we train",
-      "Right to work in the UK",
-    ],
-  },
-  {
-    slug: "customer-service-advisor-glasgow",
-    title: "Customer Service Advisor",
-    company: "Rimaya Client — Retail",
-    location: "Glasgow, UK",
-    type: "Full Time",
-    remote: true,
-    salary: "£24,000 – £27,000",
-    postedISO: "2026-07-11",
-    sector: "Customer Service",
-    summary:
-      "Hybrid customer service role for a well-known retail brand with clear progression.",
-    description: [
-      "Be the voice of a retail brand customers genuinely like dealing with.",
-      "A hybrid role — two days in the Glasgow office, three from home — with a structured path into team leadership.",
-    ],
-    responsibilities: [
-      "Resolve customer queries across phone, email, and chat",
-      "Own each case through to a real resolution",
-      "Log interactions accurately in the CRM",
-      "Spot recurring issues and feed them back to the business",
-    ],
-    requirements: [
-      "Customer-facing experience in any sector",
-      "Calm, clear, and genuinely helpful under pressure",
-      "Comfortable with CRM systems",
-      "Reliable home internet for hybrid days",
-    ],
-  },
-  {
-    slug: "site-supervisor-manchester",
-    title: "Site Supervisor",
-    company: "Rimaya Client — Construction",
-    location: "Manchester, UK",
-    type: "Full Time",
-    remote: false,
-    salary: "£38,000 – £44,000",
-    postedISO: "2026-07-09",
-    sector: "Construction & Trades",
-    summary:
-      "Lead site teams on commercial fit-out projects across the North West.",
-    description: [
-      "A supervisory role for someone who runs a safe, tidy, on-programme site.",
-      "You will lead trades teams on commercial fit-out projects and be the client's day-to-day point of contact on site.",
-    ],
-    responsibilities: [
-      "Supervise subcontractors and site operatives daily",
-      "Enforce health and safety standards without compromise",
-      "Track progress against programme and report delays early",
-      "Conduct site inductions and toolbox talks",
-    ],
-    requirements: [
-      "SMSTS or SSSTS certification",
-      "CSCS card and First Aid at Work",
-      "Commercial fit-out or construction supervisory experience",
-      "Full UK driving licence",
-    ],
-  },
-  {
-    slug: "marketing-executive-london",
-    title: "Marketing Executive",
-    company: "Rimaya Client — Professional Services",
-    location: "London, UK",
-    type: "Full Time",
-    remote: true,
-    salary: "£30,000 – £36,000",
-    postedISO: "2026-07-06",
-    sector: "Marketing",
-    summary:
-      "Own campaigns end to end for a growing professional services firm.",
-    description: [
-      "A broad marketing role with real ownership — you will not be one cog in a large team.",
-      "You will run campaigns from idea to reporting, across content, email, and social.",
-    ],
-    responsibilities: [
-      "Plan and deliver multi-channel marketing campaigns",
-      "Write content for the website, email, and LinkedIn",
-      "Report on performance and act on what the data says",
-      "Work with external designers and agencies",
-    ],
-    requirements: [
-      "2+ years in a marketing role",
-      "Strong writing and a good eye for detail",
-      "Hands-on with analytics and email platforms",
-      "Self-starter who can run with a brief",
-    ],
-  },
-];
-
-export const jobTypes: JobType[] = [
-  "Full Time",
-  "Part Time",
-  "Freelance",
-  "Internship",
-  "Temporary",
-];
-
-export function getJob(slug: string): Job | undefined {
-  return jobs.find((j) => j.slug === slug);
+/** The `public.jobs` row as Supabase returns it. Only the columns we read. */
+interface JobRow {
+  id: string;
+  slug: string;
+  status: string;
+  featured: boolean | null;
+  title: string;
+  company: string | null;
+  location: string | null;
+  work_arrangement: string | null;
+  category: string | null;
+  salary_min: number | null;
+  salary_max: number | null;
+  salary_period: string | null;
+  salary_text: string | null;
+  salary_hidden: boolean | null;
+  job_type: string | null;
+  working_pattern: string | null;
+  hours: string | null;
+  closing_date: string | null;
+  visa_sponsorship: string | null;
+  reference: string | null;
+  summary: string | null;
+  about_role: string | null;
+  responsibilities: string[] | null;
+  requirements_essential: string[] | null;
+  requirements_desirable: string[] | null;
+  benefits: string[] | null;
+  right_to_work: string | null;
+  equal_opportunities: string | null;
+  how_to_apply: string | null;
+  published_at: string | null;
+  created_at: string;
 }
+
+const COLUMNS = [
+  "id",
+  "slug",
+  "status",
+  "featured",
+  "title",
+  "company",
+  "location",
+  "work_arrangement",
+  "category",
+  "salary_min",
+  "salary_max",
+  "salary_period",
+  "salary_text",
+  "salary_hidden",
+  "job_type",
+  "working_pattern",
+  "hours",
+  "closing_date",
+  "visa_sponsorship",
+  "reference",
+  "summary",
+  "about_role",
+  "responsibilities",
+  "requirements_essential",
+  "requirements_desirable",
+  "benefits",
+  "right_to_work",
+  "equal_opportunities",
+  "how_to_apply",
+  "published_at",
+  "created_at",
+].join(",");
+
+/**
+ * The live-board query, shared by the list and the detail lookup so both agree
+ * on what "live" means: published, and either open-ended or not yet past its
+ * closing date. Featured roles first, then newest — which is also what decides
+ * the three teaser cards on the homepage.
+ */
+function liveQuery(): URLSearchParams {
+  const today = new Date().toISOString().slice(0, 10);
+  const q = new URLSearchParams();
+  q.set("select", COLUMNS);
+  q.set("status", "eq.published");
+  q.set("or", `(closing_date.is.null,closing_date.gte.${today})`);
+  q.append("order", "featured.desc");
+  q.append("order", "published_at.desc.nullslast");
+  q.append("order", "created_at.desc");
+  return q;
+}
+
+/** All live roles, in display order. Empty (never throws) if the DB is unreachable. */
+export async function getJobs(): Promise<Job[]> {
+  const rows = await supabaseSelect<JobRow>("jobs", liveQuery());
+  return (rows ?? []).map(toJob);
+}
+
+/** One live role by slug, or `undefined` (which pages turn into a 404). */
+export async function getJob(slug: string): Promise<Job | undefined> {
+  const q = liveQuery();
+  q.set("slug", `eq.${slug}`);
+  q.set("limit", "1");
+  const rows = await supabaseSelect<JobRow>("jobs", q);
+  const row = rows?.[0];
+  return row ? toJob(row) : undefined;
+}
+
+// ── Row → Job ───────────────────────────────────────────────────────────────
+
+function toJob(r: JobRow): Job {
+  const arrangement = clean(r.work_arrangement);
+  return {
+    slug: r.slug,
+    title: r.title,
+    company: clean(r.company) ?? "Rimaya client",
+    location: clean(r.location) ?? "United Kingdom",
+    type: clean(r.job_type) ?? "Permanent",
+    workingPattern: clean(r.working_pattern),
+    arrangement,
+    remote: arrangement?.toLowerCase() === "remote",
+    salary: formatSalary(r),
+    postedISO: r.published_at ?? r.created_at,
+    closingISO: clean(r.closing_date),
+    hours: clean(r.hours),
+    reference: clean(r.reference),
+    visaSponsorship: clean(r.visa_sponsorship),
+    featured: Boolean(r.featured),
+    sector: clean(r.category) ?? "General",
+    summary: clean(r.summary) ?? paragraphs(r.about_role)[0] ?? "",
+    description: paragraphs(r.about_role),
+    responsibilities: list(r.responsibilities),
+    requirements: list(r.requirements_essential),
+    desirable: list(r.requirements_desirable),
+    benefits: list(r.benefits),
+    rightToWork: clean(r.right_to_work),
+    equalOpportunities: clean(r.equal_opportunities),
+    howToApply: clean(r.how_to_apply),
+  };
+}
+
+/** Trim, and treat "" as absent — the dashboard saves empty strings, not nulls. */
+function clean(v: string | null | undefined): string | undefined {
+  const s = v?.trim();
+  return s ? s : undefined;
+}
+
+function list(v: string[] | null | undefined): string[] {
+  return (v ?? []).map((s) => s.trim()).filter(Boolean);
+}
+
+/** A long text field → paragraphs, splitting on blank lines. */
+function paragraphs(v: string | null | undefined): string[] {
+  return (v ?? "")
+    .split(/\n\s*\n/)
+    .map((p) => p.replace(/\s*\n\s*/g, " ").trim())
+    .filter(Boolean);
+}
+
+const gbp = new Intl.NumberFormat("en-GB", {
+  style: "currency",
+  currency: "GBP",
+  maximumFractionDigits: 0,
+});
+
+const periodLabel: Record<string, string> = {
+  year: "per year",
+  annum: "per year",
+  month: "per month",
+  week: "per week",
+  day: "per day",
+  hour: "per hour",
+};
+
+/**
+ * Salary display: an explicit `salary_text` wins (it's what the poster chose to
+ * say), otherwise the numeric range is formatted; hidden salaries show nothing
+ * rather than "Competitive" — an invented word is worse than an absent badge.
+ */
+function formatSalary(r: JobRow): string | undefined {
+  if (r.salary_hidden) return undefined;
+  const text = clean(r.salary_text);
+  if (text) return text;
+
+  const min = r.salary_min ?? undefined;
+  const max = r.salary_max ?? undefined;
+  if (min == null && max == null) return undefined;
+
+  const period = r.salary_period ? periodLabel[r.salary_period.toLowerCase()] : undefined;
+  const suffix = period ? ` ${period}` : "";
+
+  if (min != null && max != null && min !== max) {
+    return `${gbp.format(min)} – ${gbp.format(max)}${suffix}`;
+  }
+  const single = (min ?? max) as number;
+  return min != null && max == null
+    ? `From ${gbp.format(single)}${suffix}`
+    : `${gbp.format(single)}${suffix}`;
+}
+
+// ── Display helpers ─────────────────────────────────────────────────────────
 
 export function formatPosted(iso: string): string {
-  const date = new Date(iso);
-  return date.toLocaleDateString("en-GB", {
+  return new Date(iso).toLocaleDateString("en-GB", {
     day: "numeric",
     month: "short",
     year: "numeric",
   });
+}
+
+export const formatClosing = formatPosted;
+
+/** Distinct contract types present in a set of jobs, in first-seen order — the filter chips. */
+export function jobTypesIn(jobs: Job[]): string[] {
+  return Array.from(new Set(jobs.map((j) => j.type)));
 }

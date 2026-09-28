@@ -5,13 +5,17 @@ import Link from "next/link";
 import { Search, MapPin, SlidersHorizontal, X, ArrowRight } from "lucide-react";
 import JobCard from "@/components/jobs/JobCard";
 import { Stagger, StaggerItem } from "@/components/ui/Stagger";
-import { jobTypes, type Job, type JobType } from "@/lib/jobs";
+import { jobTypesIn, type Job } from "@/lib/jobs";
 import { cn } from "@/lib/utils";
 
 export default function JobsExplorer({ jobs }: { jobs: Job[] }) {
   const [keyword, setKeyword] = useState("");
   const [location, setLocation] = useState("");
-  const [type, setType] = useState<JobType | "All">("All");
+  const [type, setType] = useState<string>("All");
+
+  // Chips come from the data, so a new contract type posted in the dashboard
+  // appears as a filter without a code change.
+  const jobTypes = useMemo(() => jobTypesIn(jobs), [jobs]);
   const [remoteOnly, setRemoteOnly] = useState(false);
 
   const filtered = useMemo(() => {
@@ -23,7 +27,9 @@ export default function JobsExplorer({ jobs }: { jobs: Job[] }) {
         job.title.toLowerCase().includes(kw) ||
         job.summary.toLowerCase().includes(kw) ||
         job.sector.toLowerCase().includes(kw) ||
-        job.company.toLowerCase().includes(kw);
+        job.company.toLowerCase().includes(kw) ||
+        (job.workingPattern?.toLowerCase().includes(kw) ?? false) ||
+        (job.arrangement?.toLowerCase().includes(kw) ?? false);
       const matchesLoc = !loc || job.location.toLowerCase().includes(loc);
       const matchesType = type === "All" || job.type === type;
       const matchesRemote = !remoteOnly || job.remote;
@@ -91,11 +97,11 @@ export default function JobsExplorer({ jobs }: { jobs: Job[] }) {
             <SlidersHorizontal className="h-3.5 w-3.5" />
             Type
           </span>
-          {(["All", ...jobTypes] as const).map((t) => (
+          {["All", ...jobTypes].map((t) => (
             <button
               key={t}
               type="button"
-              onClick={() => setType(t as JobType | "All")}
+              onClick={() => setType(t)}
               className={cn(
                 "border px-3 py-1.5 text-xs font-medium transition-colors",
                 type === t

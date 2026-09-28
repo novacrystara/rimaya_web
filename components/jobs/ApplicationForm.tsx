@@ -14,10 +14,37 @@ const ACCEPTED = [
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 ];
 
+const RIGHT_TO_WORK = [
+  "Yes — no restrictions",
+  "Yes — visa with restrictions",
+  "No — I would need sponsorship",
+] as const;
+
+const NOTICE_PERIODS = [
+  "Available immediately",
+  "1 week",
+  "2 weeks",
+  "1 month",
+  "2 months",
+  "3 months or more",
+] as const;
+
 const schema = z.object({
   name: z.string().min(2, "Please enter your full name"),
   email: z.string().email("Please enter a valid email address"),
   phone: z.string().min(7, "Please enter a valid phone number"),
+  location: z.string().min(2, "Please enter your town or city").max(120),
+  currentTitle: z.string().max(120).optional(),
+  rightToWork: z.enum(RIGHT_TO_WORK, { message: "Please tell us your right-to-work status" }),
+  noticePeriod: z.enum(NOTICE_PERIODS, { message: "Please choose your availability" }),
+  linkedin: z
+    .string()
+    .trim()
+    .max(200)
+    .refine((v) => !v || /^(https?:\/\/)?([\w-]+\.)*linkedin\.com\/.+/i.test(v), {
+      message: "Please enter a LinkedIn profile URL",
+    })
+    .optional(),
   message: z.string().max(2000).optional(),
   // Speculative mode only: what the candidate is actually looking for.
   desiredRole: z.string().max(120).optional(),
@@ -32,7 +59,13 @@ type FormValues = z.infer<typeof schema>;
  * same inbox: applying to a specific advertised role, and submitting a CV
  * speculatively for the talent pool. `speculative` swaps the locked "Applying
  * for" field for a free-text "what are you looking for", and retitles the
- * confirmation — the wiring underneath is identical.
+ * confirmation.
+ *
+ * ⚠️ Job applications (`speculative={false}`) are currently a DUMMY submit:
+ * the form validates, shows the success state, and sends nothing anywhere —
+ * the applications backend is a separate piece of work. The speculative CV
+ * route still posts to `/api/apply` (email) as before. When applications are
+ * wired up, replace `submitDummy` with the real call and delete this note.
  */
 export default function ApplicationForm({
   role,
@@ -78,12 +111,30 @@ export default function ApplicationForm({
     setStatus("sending");
     setServerMsg("");
 
+    if (!speculative) {
+      await submitDummy();
+      setStatus("success");
+      return;
+    }
+
     try {
       const fd = new FormData();
       fd.append("name", values.name);
       fd.append("email", values.email);
       fd.append("phone", values.phone);
-      fd.append("message", values.message ?? "");
+      fd.append(
+        "message",
+        [
+          values.message?.trim(),
+          `Location: ${values.location}`,
+          values.currentTitle?.trim() && `Current role: ${values.currentTitle.trim()}`,
+          `Right to work in the UK: ${values.rightToWork}`,
+          `Availability: ${values.noticePeriod}`,
+          values.linkedin?.trim() && `LinkedIn: ${values.linkedin.trim()}`,
+        ]
+          .filter(Boolean)
+          .join("\n"),
+      );
       fd.append(
         "role",
         speculative && values.desiredRole?.trim()
@@ -166,6 +217,89 @@ export default function ApplicationForm({
         </Field>
       </div>
 
+      <div className="grid gap-5 sm:grid-cols-2">
+        <Field label="Where are you based?" error={errors.location?.message} htmlFor="location">
+          <input
+            id="location"
+            type="text"
+            autoComplete="address-level2"
+            placeholder="Town or city"
+            {...register("location")}
+            className={inputClass(!!errors.location)}
+          />
+        </Field>
+        <Field
+          label="Current job title (optional)"
+          error={errors.currentTitle?.message}
+          htmlFor="currentTitle"
+        >
+          <input
+            id="currentTitle"
+            type="text"
+            autoComplete="organization-title"
+            {...register("currentTitle")}
+            className={inputClass(!!errors.currentTitle)}
+          />
+        </Field>
+      </div>
+
+      <div className="grid gap-5 sm:grid-cols-2">
+        <Field
+          label="Right to work in the UK"
+          error={errors.rightToWork?.message}
+          htmlFor="rightToWork"
+        >
+          <select
+            id="rightToWork"
+            defaultValue=""
+            {...register("rightToWork")}
+            className={inputClass(!!errors.rightToWork)}
+          >
+            <option value="" disabled>
+              Select…
+            </option>
+            {RIGHT_TO_WORK.map((o) => (
+              <option key={o} value={o}>
+                {o}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field
+          label="Notice period"
+          error={errors.noticePeriod?.message}
+          htmlFor="noticePeriod"
+        >
+          <select
+            id="noticePeriod"
+            defaultValue=""
+            {...register("noticePeriod")}
+            className={inputClass(!!errors.noticePeriod)}
+          >
+            <option value="" disabled>
+              Select…
+            </option>
+            {NOTICE_PERIODS.map((o) => (
+              <option key={o} value={o}>
+                {o}
+              </option>
+            ))}
+          </select>
+        </Field>
+      </div>
+
+      <Field label="LinkedIn profile (optional)" error={errors.linkedin?.message} htmlFor="linkedin">
+        <input
+          id="linkedin"
+          type="url"
+          inputMode="url"
+          autoComplete="url"
+          placeholder="https://www.linkedin.com/in/your-name"
+          {...register("linkedin")}
+          className={inputClass(!!errors.linkedin)}
+        />
+      </Field>
+
       {speculative ? (
         <Field
           label="What are you looking for? (optional)"
@@ -193,7 +327,7 @@ export default function ApplicationForm({
       )}
 
       <Field
-        label="Message (optional)"
+        label={speculative ? "Message (optional)" : "Supporting statement (optional)"}
         error={errors.message?.message}
         htmlFor="message"
       >
@@ -204,7 +338,7 @@ export default function ApplicationForm({
           placeholder={
             speculative
               ? "Anything we should know — your experience, availability, or the kind of work you want."
-              : "Tell us briefly why you're a good fit."
+              : "A few lines on your relevant experience and why this role."
           }
           className={cn(inputClass(!!errors.message), "resize-y")}
         />
@@ -300,6 +434,14 @@ export default function ApplicationForm({
       </p>
     </form>
   );
+}
+
+/**
+ * Stand-in for the applications backend. A short pause so the "Sending…"
+ * state is visible and the flow feels real to whoever is reviewing the page.
+ */
+function submitDummy(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 700));
 }
 
 function Field({

@@ -5,7 +5,6 @@ import Container from "@/components/ui/Container";
 import Reveal from "@/components/ui/Reveal";
 import PageHero from "@/components/sections/PageHero";
 import ApplicationForm from "@/components/jobs/ApplicationForm";
-import { jobs } from "@/lib/jobs";
 import { site } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -44,8 +43,14 @@ const reasons = [
   },
 ];
 
+/**
+ * ⚠️ ORPHANED, but live and working. Every "Submit your CV" CTA now points at
+ * /jobs, because CV submission happens inside the careers embed as part of an
+ * application (§6). Nothing links here any more, but the route still resolves
+ * and the form still emails via /api/apply — kept, not deleted, so the CTAs can
+ * be pointed back at it in one edit. It is still listed in sitemap.ts.
+ */
 export default function SubmitCvPage() {
-  const liveCount = jobs.length;
 
   return (
     <>
@@ -101,13 +106,16 @@ export default function SubmitCvPage() {
 
               {/* The other door: people who'd rather browse first. */}
               <div className="mt-10 border border-hairline bg-surface p-6">
+                {/* NOTE: archived job board. This used to name the exact
+                    number of live roles, counted from Supabase. The board is
+                    now a hosted embed we can't count from, and a number that
+                    silently goes stale is worse than none.
+                    See app/_archive/README.md. */}
                 <p className="text-sm leading-relaxed text-ink/85">
-                  Would you rather look at what&apos;s live first? There{" "}
-                  {liveCount === 1 ? "is" : "are"} currently{" "}
-                  <strong className="font-semibold text-brand">
-                    {liveCount} open {liveCount === 1 ? "role" : "roles"}
-                  </strong>{" "}
-                  you can apply to directly.
+                  Would you rather look at what&apos;s live first? Our{" "}
+                  <strong className="font-semibold text-brand">open roles</strong>{" "}
+                  are listed on the job board, and you can apply to any of them
+                  directly.
                 </p>
                 <Link
                   href="/jobs"

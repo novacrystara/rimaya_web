@@ -5,18 +5,27 @@ import {
   MapPin,
   Briefcase,
   Wifi,
+  Building2,
   Banknote,
   CalendarDays,
+  CalendarClock,
+  Clock,
+  Hash,
+  Globe,
   ChevronLeft,
   CheckCircle2,
 } from "lucide-react";
 import Container from "@/components/ui/Container";
 import Reveal from "@/components/ui/Reveal";
 import ApplicationForm from "@/components/jobs/ApplicationForm";
-import { jobs, getJob, formatPosted } from "@/lib/jobs";
+import { getJobs, getJob, formatPosted, formatClosing } from "@/lib/jobs";
 import { site } from "@/lib/site";
 
-export function generateStaticParams() {
+// Pre-render every role that's live at build time; anything published after
+// that is rendered on first visit (dynamicParams is on by default) and then
+// cached like the rest, refreshing on the same schedule as the board.
+export async function generateStaticParams() {
+  const jobs = await getJobs();
   return jobs.map((j) => ({ slug: j.slug }));
 }
 
@@ -26,7 +35,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const job = getJob(slug);
+  const job = await getJob(slug);
   if (!job) return { title: "Job not found" };
   return {
     title: `${job.title} — ${job.location}`,
@@ -40,7 +49,7 @@ export default async function JobDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const job = getJob(slug);
+  const job = await getJob(slug);
   if (!job) notFound();
 
   const jobSchema = {
@@ -49,7 +58,9 @@ export default async function JobDetailPage({
     title: job.title,
     description: [...job.description, ...job.responsibilities].join(" "),
     datePosted: job.postedISO,
-    employmentType: job.type.toUpperCase().replace(" ", "_"),
+    ...(job.closingISO && { validThrough: job.closingISO }),
+    employmentType: schemaEmploymentType(job.type, job.workingPattern),
+    ...(job.reference && { identifier: { "@type": "PropertyValue", name: site.name, value: job.reference } }),
     hiringOrganization: {
       "@type": "Organization",
       name: site.name,
@@ -68,10 +79,22 @@ export default async function JobDetailPage({
 
   const meta = [
     { icon: MapPin, label: job.location },
-    { icon: Briefcase, label: job.type },
+    { icon: Briefcase, label: job.workingPattern ? `${job.type} · ${job.workingPattern}` : job.type },
     ...(job.salary ? [{ icon: Banknote, label: job.salary }] : []),
-    ...(job.remote ? [{ icon: Wifi, label: "Remote" }] : []),
+    ...(job.arrangement && job.arrangement.toLowerCase() !== "on-site"
+      ? [{ icon: job.remote ? Wifi : Building2, label: job.arrangement }]
+      : []),
     { icon: CalendarDays, label: `Posted ${formatPosted(job.postedISO)}` },
+  ];
+
+  // The facts a candidate checks before reading a word of the description.
+  // Lives beside the form so the answer to "can I even apply?" is never more
+  // than a glance from the button.
+  const facts = [
+    ...(job.closingISO ? [{ icon: CalendarClock, label: "Closing date", value: formatClosing(job.closingISO) }] : []),
+    ...(job.hours ? [{ icon: Clock, label: "Hours", value: job.hours }] : []),
+    ...(job.visaSponsorship ? [{ icon: Globe, label: "Visa sponsorship", value: job.visaSponsorship }] : []),
+    ...(job.reference ? [{ icon: Hash, label: "Reference", value: job.reference }] : []),
   ];
 
   return (
@@ -130,6 +153,15 @@ export default async function JobDetailPage({
 
               <Block title="What you'll do" items={job.responsibilities} />
               <Block title="What we're looking for" items={job.requirements} />
+              <Block title="Nice to have" items={job.desirable} />
+              <Block title="What's on offer" items={job.benefits} />
+
+              {(job.rightToWork || job.equalOpportunities) && (
+                <div className="mt-9 space-y-3 border-t border-hairline pt-6 text-sm leading-relaxed text-muted">
+                  {job.rightToWork && <p>{job.rightToWork}</p>}
+                  {job.equalOpportunities && <p>{job.equalOpportunities}</p>}
+                </div>
+              )}
 
               <div className="mt-10 border border-hairline bg-surface p-6">
                 <p className="text-sm text-muted">
@@ -147,8 +179,23 @@ export default async function JobDetailPage({
               <div className="border border-hairline bg-white p-6 card-shadow sm:p-7">
                 <h2 className="text-xl font-semibold text-ink">Apply for this role</h2>
                 <p className="mt-1.5 text-sm text-muted">
-                  A few details and your CV — that&apos;s it.
+                  {job.howToApply ?? "A few details and your CV — that's it."}
                 </p>
+
+                {facts.length > 0 && (
+                  <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-3 border-y border-hairline py-4">
+                    {facts.map((f) => (
+                      <div key={f.label} className="flex items-start gap-2">
+                        <f.icon className="mt-0.5 h-4 w-4 shrink-0 text-brand" />
+                        <div className="min-w-0">
+                          <dt className="text-[11px] uppercase tracking-wider text-muted">{f.label}</dt>
+                          <dd className="text-sm font-medium text-ink">{f.value}</dd>
+                        </div>
+                      </div>
+                    ))}
+                  </dl>
+                )}
+
                 <div className="mt-6">
                   <ApplicationForm role={job.title} slug={job.slug} />
                 </div>
@@ -161,7 +208,25 @@ export default async function JobDetailPage({
   );
 }
 
+/**
+ * schema.org employmentType from the two DB fields. Google's accepted values
+ * are FULL_TIME, PART_TIME, CONTRACTOR, TEMPORARY, INTERN, VOLUNTEER, PER_DIEM,
+ * OTHER — a "Permanent · Full-time" post is FULL_TIME, a contract is CONTRACTOR.
+ */
+function schemaEmploymentType(type: string, pattern?: string): string[] {
+  const out: string[] = [];
+  const t = type.toLowerCase();
+  const p = pattern?.toLowerCase() ?? "";
+  if (t.includes("contract") || t.includes("freelance")) out.push("CONTRACTOR");
+  else if (t.includes("temp")) out.push("TEMPORARY");
+  else if (t.includes("intern") || t.includes("apprentice")) out.push("INTERN");
+  if (p.includes("part")) out.push("PART_TIME");
+  else if (p.includes("full") || out.length === 0) out.push("FULL_TIME");
+  return out;
+}
+
 function Block({ title, items }: { title: string; items: string[] }) {
+  if (items.length === 0) return null;
   return (
     <div className="mt-9">
       <h2 className="text-lg font-semibold text-ink">{title}</h2>

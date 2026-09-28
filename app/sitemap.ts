@@ -1,5 +1,4 @@
 import type { MetadataRoute } from "next";
-import { jobs } from "@/lib/jobs";
 import { site } from "@/lib/site";
 
 export default function sitemap(): MetadataRoute.Sitemap {
@@ -20,12 +19,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: path === "" ? 1 : 0.8,
   }));
 
-  const jobRoutes = jobs.map((j) => ({
-    url: `${base}/jobs/${j.slug}`,
-    lastModified: new Date(j.postedISO),
-    changeFrequency: "weekly" as const,
-    priority: 0.6,
-  }));
-
-  return [...staticRoutes, ...jobRoutes];
+  // NOTE: archived job board. Per-job URLs used to be listed here from
+  // Supabase. /jobs is now a hosted careers embed, so individual vacancies
+  // live on rimaya.careers-page.com and are indexed there, not by us —
+  // listing them under our domain would be a sitemap full of 404s.
+  // See app/_archive/README.md to restore.
+  return staticRoutes;
 }

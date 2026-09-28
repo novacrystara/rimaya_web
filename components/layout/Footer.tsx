@@ -20,7 +20,11 @@ const linkGroups: { heading: string; links: { label: string; href: string }[] }[
     heading: "Careers",
     links: [
       { label: "Browse Jobs", href: "/jobs" },
-      { label: "Submit your CV", href: "/submit-cv" },
+      // NOTE: CV submission happens inside the careers embed, as part of an
+      // application — the portal has no separate speculative-CV route. So this
+      // points at /jobs too. The standalone /submit-cv page still exists and
+      // still works; nothing links to it any more.
+      { label: "Submit your CV", href: "/jobs" },
       // "Common questions" pointed at /contact#faq. The FAQ accordion has since
       // been removed from the contact page, so the anchor no longer exists.
     ],

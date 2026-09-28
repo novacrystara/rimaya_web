@@ -16,8 +16,6 @@ import { SectionHeading } from "@/components/ui/SectionHeading";
 import PageHero from "@/components/sections/PageHero";
 import FeatureCards from "@/components/sections/FeatureCards";
 import StatBand from "@/components/sections/StatBand";
-import JobCard from "@/components/jobs/JobCard";
-import { jobs } from "@/lib/jobs";
 
 export const metadata: Metadata = {
   title: "Recruitment",
@@ -69,10 +67,6 @@ const industries = [
 ];
 
 export default function RecruitmentPage() {
-  // Landscape rows, so a deeper list stays scannable instead of turning into a
-  // wall of tall cards.
-  const featured = jobs.slice(0, 6);
-
   return (
     <>
       <PageHero
@@ -178,36 +172,39 @@ export default function RecruitmentPage() {
         </Container>
       </section>
 
-      {/* Live jobs teaser */}
+      {/* Live jobs teaser.
+          NOTE: archived job board. This used to list six live roles as
+          landscape JobCards read from Supabase. Those cards linked to
+          /jobs/[slug] detail pages, which no longer exist — the board is now a
+          hosted careers embed that owns its own listings and apply flow, so
+          the section routes to it instead of duplicating it.
+          See app/_archive/README.md to restore. */}
       <section className="bg-white py-20 sm:py-24">
         <Container>
           <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
             <SectionHeading
               eyebrow="Live vacancies"
-              title="Some of the roles we're hiring for now."
-              intro="Candidates can apply online in minutes and upload a CV. New roles are added regularly."
+              title="The roles we're hiring for now."
+              intro="Our job board lists every live vacancy. Candidates can search by keyword and location, and apply online in minutes."
             />
             <Button href="/jobs" variant="secondary" className="shrink-0">
               View all jobs
               <ArrowRight className="h-4 w-4" />
             </Button>
           </div>
-          <div className="mt-12 space-y-4">
-            {featured.map((job, i) => (
-              <Reveal key={job.slug} delay={Math.min(i, 4) * 0.06}>
-                <JobCard job={job} layout="landscape" />
-              </Reveal>
-            ))}
-          </div>
 
           <Reveal delay={0.1}>
-            <div className="mt-8 flex flex-col items-start gap-3 border-t border-hairline pt-8 sm:flex-row sm:items-center sm:justify-between">
+            <div className="mt-12 flex flex-col items-start gap-3 border-t border-hairline pt-8 sm:flex-row sm:items-center sm:justify-between">
+              {/* Copy reworded with the CTA: it used to promise a
+                  speculative route ("nothing that fits? send it anyway"),
+                  which pointed at /submit-cv. CV submission now happens inside
+                  the careers embed as part of an application, so promising a
+                  separate destination would be a dead end. */}
               <p className="text-sm text-muted">
-                {`Showing ${featured.length} of ${jobs.length} live roles.`}{" "}
-                Nothing that fits? Send your CV and we&apos;ll match you to
-                what&apos;s coming.
+                Apply in minutes and upload your CV — we&apos;ll keep you in
+                mind as new roles open.
               </p>
-              <Button href="/submit-cv" variant="secondary" className="shrink-0">
+              <Button href="/jobs" variant="secondary" className="shrink-0">
                 Submit your CV
               </Button>
             </div>

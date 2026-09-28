@@ -6,7 +6,7 @@ import ChevronLink from "@/components/ui/ChevronLink";
 import { Eyebrow } from "@/components/ui/SectionHeading";
 import { Stagger, StaggerItem } from "@/components/ui/Stagger";
 import JobCard from "@/components/jobs/JobCard";
-import { jobs } from "@/lib/jobs";
+import { getJobs } from "@/lib/jobs";
 
 /**
  * The candidate funnel — and a business asset, not a side feature: every CV
@@ -17,6 +17,12 @@ import { jobs } from "@/lib/jobs";
  * white-on-near-white, and it separates cleanly from the light sections either
  * side. The live count is derived from the data, so it can never drift from the
  * board itself.
+ *
+ * ⚠️ NOT CURRENTLY RENDERED — it is commented out of `app/page.tsx`, and it
+ * belongs to the archived Supabase job board: its `JobCard`s link to
+ * `/jobs/[slug]` detail pages that no longer exist (the board is now a hosted
+ * careers embed). Do not simply uncomment it — restore the board first, or
+ * repoint the cards at the embed. See `app/_archive/README.md`.
  */
 
 const promises = [
@@ -25,7 +31,10 @@ const promises = [
   { icon: FileCheck2, label: "Kept on file", sub: "Matched to what fits" },
 ];
 
-export default function CandidateBand() {
+export default async function CandidateBand() {
+  // Featured roles come first in the query, so the top three are the ones the
+  // client chose to promote, then the newest.
+  const jobs = await getJobs();
   const featured = jobs.slice(0, 3);
   const liveCount = jobs.length;
 
@@ -91,13 +100,15 @@ export default function CandidateBand() {
           ))}
         </Stagger>
 
-        <Stagger className="mt-6 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {featured.map((job) => (
-            <StaggerItem key={job.slug} as="article" className="h-full">
-              <JobCard job={job} />
-            </StaggerItem>
-          ))}
-        </Stagger>
+        {featured.length > 0 && (
+          <Stagger className="mt-6 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+            {featured.map((job) => (
+              <StaggerItem key={job.slug} as="article" className="h-full">
+                <JobCard job={job} />
+              </StaggerItem>
+            ))}
+          </Stagger>
+        )}
 
         <Reveal delay={0.15}>
           <div className="mt-10 flex flex-col items-start gap-3 border-t border-white/15 pt-8 sm:flex-row sm:items-center sm:justify-between">

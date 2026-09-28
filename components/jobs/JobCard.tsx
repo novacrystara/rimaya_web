@@ -1,5 +1,14 @@
 import Link from "next/link";
-import { MapPin, Briefcase, Wifi, ArrowRight, Banknote, CalendarDays } from "lucide-react";
+import {
+  MapPin,
+  Briefcase,
+  Wifi,
+  Building2,
+  Clock,
+  ArrowRight,
+  Banknote,
+  CalendarDays,
+} from "lucide-react";
 import type { Job } from "@/lib/jobs";
 import { formatPosted } from "@/lib/jobs";
 
@@ -35,9 +44,9 @@ export default function JobCard({
         className="absolute inset-y-0 left-0 w-[3px] origin-top scale-y-0 bg-action transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-y-100"
       />
 
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <TypeBadge job={job} />
-        {job.remote && <RemoteBadge />}
+        <ArrangementBadge job={job} />
       </div>
 
       <h3 className="mt-4 text-lg font-semibold text-ink group-hover:text-action">
@@ -49,6 +58,7 @@ export default function JobCard({
         <Meta icon={MapPin}>{job.location}</Meta>
         {job.salary && <Meta icon={Banknote}>{job.salary}</Meta>}
         <Meta icon={Briefcase}>{job.sector}</Meta>
+        {job.workingPattern && <Meta icon={Clock}>{job.workingPattern}</Meta>}
       </ul>
 
       <p className="mt-4 line-clamp-2 text-sm leading-relaxed text-muted">
@@ -87,7 +97,7 @@ function JobRow({ job }: { job: Job }) {
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
           <TypeBadge job={job} />
-          {job.remote && <RemoteBadge />}
+          <ArrangementBadge job={job} />
           <span className="inline-flex items-center gap-1.5 text-[11px] text-muted">
             <CalendarDays className="h-3 w-3 text-brand" />
             Posted {formatPosted(job.postedISO)}
@@ -107,6 +117,7 @@ function JobRow({ job }: { job: Job }) {
       <ul className="space-y-2.5 text-sm text-ink/80 lg:w-56 lg:shrink-0 lg:border-l lg:border-hairline lg:pl-8">
         <Meta icon={MapPin}>{job.location}</Meta>
         <Meta icon={Briefcase}>{job.sector}</Meta>
+        {job.workingPattern && <Meta icon={Clock}>{job.workingPattern}</Meta>}
       </ul>
 
       {/* Decision */}
@@ -153,11 +164,19 @@ function TypeBadge({ job }: { job: Job }) {
   );
 }
 
-function RemoteBadge() {
+/**
+ * Where the work happens. Only Remote and Hybrid earn a badge — they're the
+ * two things candidates filter their lives around; "On-site" is the default
+ * and saying it adds noise.
+ */
+function ArrangementBadge({ job }: { job: Job }) {
+  const a = job.arrangement?.toLowerCase();
+  if (a !== "remote" && a !== "hybrid") return null;
+  const Icon = a === "remote" ? Wifi : Building2;
   return (
     <span className="inline-flex items-center gap-1 border border-hairline bg-surface px-2.5 py-1 text-[11px] font-medium text-muted">
-      <Wifi className="h-3 w-3 text-brand" />
-      Remote
+      <Icon className="h-3 w-3 text-brand" />
+      {job.arrangement}
     </span>
   );
 }
