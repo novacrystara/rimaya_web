@@ -19,6 +19,10 @@ const nextConfig: NextConfig = {
   // after the first. Re-measure before reaching for it again.
 
   poweredByHeader: false,
+
+  // Job pages can re-render on the server (when Sanity is connected), so the
+  // job files must ship with the server code, not just be read at build time.
+  outputFileTracingIncludes: { "/**": ["./content/jobs/*.md"] },
 };
 
 export default nextConfig;

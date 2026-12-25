@@ -34,9 +34,7 @@ Colours, fonts, and layout tokens are defined in [`app/globals.css`](app/globals
 
 ## Managing content
 
-- **Jobs:** edit [`lib/jobs.ts`](lib/jobs.ts) — a typed array drives the job board,
-  the homepage teaser, and each job detail page. Add/remove objects; no other
-  changes needed. (Upgrade path: swap this file for a CMS/DB later.)
+- **Jobs:** one text file each in `content/jobs/` — see [the steps](content/jobs/README.txt).
 - **Company details:** edit [`lib/site.ts`](lib/site.ts) — name, contact, address,
   socials, credentials. Values marked `// TODO` are placeholders.
 
@@ -47,7 +45,6 @@ Search the code for `TODO` and `NOTE`. Key items:
 - Real **Consulting** content in `app/consulting/page.tsx` (currently sensible placeholder copy).
 - Real recruitment **stats** in `app/recruitment/page.tsx`.
 - Real **testimonials** in `components/home/Testimonials.tsx`.
-- Real **job listings** in `lib/jobs.ts`.
 - Confirm the final **domain** in `lib/site.ts` (`url`) for SEO/sitemap.
 
 ## Routes

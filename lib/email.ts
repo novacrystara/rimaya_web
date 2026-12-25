@@ -10,11 +10,17 @@ interface SendArgs {
   attachments?: Attachment[];
 }
 
+/** Whether submissions can actually be delivered. Read at build time by static pages. */
+export function canSendEmail(): boolean {
+  return Boolean(process.env.RESEND_API_KEY);
+}
+
 /**
  * Sends an email to the client's inbox.
  * - If RESEND_API_KEY is set, delivers via Resend (with CV attachment support).
- * - Otherwise logs to the server console so the flow works in development
- *   without a key. Swap the "to"/"from" for the client's real addresses.
+ * - Without a key: in development, logs to the server console so the flow
+ *   works; in production, fails, so the visitor sees an error instead of a
+ *   "received" message for something nobody will ever read.
  */
 export async function sendToInbox({
   subject,
@@ -25,6 +31,11 @@ export async function sendToInbox({
   const apiKey = process.env.RESEND_API_KEY;
   const to = process.env.RIMAYA_INBOX || site.email;
   const from = process.env.RIMAYA_FROM || "Rimaya Website <onboarding@resend.dev>";
+
+  if (!apiKey && process.env.NODE_ENV === "production") {
+    console.error("[EMAIL] RESEND_API_KEY is not set — submission NOT delivered.");
+    return { ok: false, delivered: false };
+  }
 
   if (!apiKey) {
     console.log("\n[EMAIL — no RESEND_API_KEY, logged only]");

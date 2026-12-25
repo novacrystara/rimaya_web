@@ -52,6 +52,12 @@
   border-radius: 0; /* SHARP CORNERS — brand signature */
 }
 
+/* The one exception: the job board keeps the look of the hosted board it
+   replaced, at the client's request. Don't use this anywhere else. */
+.job-round {
+  border-radius: 8px;
+}
+
 html {
   scroll-behavior: smooth;
 }
@@ -69,6 +75,12 @@ h1, h2, h3, h4, h5 {
   letter-spacing: -0.02em;
   /* No fixed colour — inherit from context so headings are dark on light
      sections (body is ink) and white on dark bands (parent sets text-white). */
+}
+
+/* Job board headings keep the old board's font (Inter). See .job-round. */
+.job-heading {
+  font-family: var(--font-sans);
+  letter-spacing: normal;
 }
 
 /* Selection */

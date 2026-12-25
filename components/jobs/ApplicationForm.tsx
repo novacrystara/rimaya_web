@@ -7,7 +7,9 @@ import { z } from "zod";
 import { Upload, Loader2, CheckCircle2, AlertCircle, FileText } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-const MAX_MB = 5;
+// Vercel rejects request bodies over 4.5MB, so stay safely under it. Keep in
+// step with MAX_BYTES in app/api/apply/route.ts.
+const MAX_MB = 4;
 const ACCEPTED = [
   "application/pdf",
   "application/msword",
@@ -61,11 +63,8 @@ type FormValues = z.infer<typeof schema>;
  * for" field for a free-text "what are you looking for", and retitles the
  * confirmation.
  *
- * ⚠️ Job applications (`speculative={false}`) are currently a DUMMY submit:
- * the form validates, shows the success state, and sends nothing anywhere —
- * the applications backend is a separate piece of work. The speculative CV
- * route still posts to `/api/apply` (email) as before. When applications are
- * wired up, replace `submitDummy` with the real call and delete this note.
+ * Both modes post to `/api/apply`, which emails the details with the CV
+ * attached. Nothing is stored on our side.
  */
 export default function ApplicationForm({
   role,
@@ -110,12 +109,6 @@ export default function ApplicationForm({
     if (!validateFile(file)) return;
     setStatus("sending");
     setServerMsg("");
-
-    if (!speculative) {
-      await submitDummy();
-      setStatus("success");
-      return;
-    }
 
     try {
       const fd = new FormData();
@@ -434,14 +427,6 @@ export default function ApplicationForm({
       </p>
     </form>
   );
-}
-
-/**
- * Stand-in for the applications backend. A short pause so the "Sending…"
- * state is visible and the flow feels real to whoever is reviewing the page.
- */
-function submitDummy(): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, 700));
 }
 
 function Field({

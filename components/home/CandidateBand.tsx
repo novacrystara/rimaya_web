@@ -18,11 +18,8 @@ import { getJobs } from "@/lib/jobs";
  * side. The live count is derived from the data, so it can never drift from the
  * board itself.
  *
- * ⚠️ NOT CURRENTLY RENDERED — it is commented out of `app/page.tsx`, and it
- * belongs to the archived Supabase job board: its `JobCard`s link to
- * `/jobs/[slug]` detail pages that no longer exist (the board is now a hosted
- * careers embed). Do not simply uncomment it — restore the board first, or
- * repoint the cards at the embed. See `app/_archive/README.md`.
+ * NOT CURRENTLY RENDERED — it is commented out of `app/page.tsx`. It works with
+ * the live job board, so uncommenting it there is all it takes.
  */
 
 const promises = [
