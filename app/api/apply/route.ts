@@ -3,7 +3,9 @@ import { sendToInbox, escapeHtml } from "@/lib/email";
 
 export const runtime = "nodejs";
 
-const MAX_BYTES = 5 * 1024 * 1024;
+// Vercel rejects request bodies over 4.5MB before this code runs. Keep in step
+// with MAX_MB in components/jobs/ApplicationForm.tsx.
+const MAX_BYTES = 4 * 1024 * 1024;
 const ACCEPTED = [
   "application/pdf",
   "application/msword",
@@ -46,7 +48,7 @@ export async function POST(request: Request) {
       );
     }
     if (cv.size > MAX_BYTES) {
-      return NextResponse.json({ error: "CV must be under 5MB." }, { status: 400 });
+      return NextResponse.json({ error: "CV must be under 4MB." }, { status: 400 });
     }
 
     const buffer = Buffer.from(await cv.arrayBuffer());

@@ -16,6 +16,8 @@ import { SectionHeading } from "@/components/ui/SectionHeading";
 import PageHero from "@/components/sections/PageHero";
 import FeatureCards from "@/components/sections/FeatureCards";
 import StatBand from "@/components/sections/StatBand";
+import JobRow from "@/components/jobs/JobRow";
+import { getJobs } from "@/lib/jobs";
 
 export const metadata: Metadata = {
   title: "Recruitment",
@@ -66,7 +68,9 @@ const industries = [
   "Manufacturing",
 ];
 
-export default function RecruitmentPage() {
+export default async function RecruitmentPage() {
+  const jobs = (await getJobs()).slice(0, 6);
+
   return (
     <>
       <PageHero
@@ -172,13 +176,7 @@ export default function RecruitmentPage() {
         </Container>
       </section>
 
-      {/* Live jobs teaser.
-          NOTE: archived job board. This used to list six live roles as
-          landscape JobCards read from Supabase. Those cards linked to
-          /jobs/[slug] detail pages, which no longer exist — the board is now a
-          hosted careers embed that owns its own listings and apply flow, so
-          the section routes to it instead of duplicating it.
-          See app/_archive/README.md to restore. */}
+      {/* Live jobs teaser — the first six roles in board order. */}
       <section className="bg-white py-20 sm:py-24">
         <Container>
           <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
@@ -193,18 +191,21 @@ export default function RecruitmentPage() {
             </Button>
           </div>
 
+          {jobs.length > 0 && (
+            <div className="mt-12">
+              {jobs.map((job) => (
+                <JobRow key={job.slug} job={job} />
+              ))}
+            </div>
+          )}
+
           <Reveal delay={0.1}>
             <div className="mt-12 flex flex-col items-start gap-3 border-t border-hairline pt-8 sm:flex-row sm:items-center sm:justify-between">
-              {/* Copy reworded with the CTA: it used to promise a
-                  speculative route ("nothing that fits? send it anyway"),
-                  which pointed at /submit-cv. CV submission now happens inside
-                  the careers embed as part of an application, so promising a
-                  separate destination would be a dead end. */}
               <p className="text-sm text-muted">
-                Apply in minutes and upload your CV — we&apos;ll keep you in
+                Nothing that fits? Send your CV anyway — we&apos;ll keep you in
                 mind as new roles open.
               </p>
-              <Button href="/jobs" variant="secondary" className="shrink-0">
+              <Button href="/submit-cv" variant="secondary" className="shrink-0">
                 Submit your CV
               </Button>
             </div>

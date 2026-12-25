@@ -52,9 +52,8 @@ There is **no linter or test suite configured**. Verify work with `npm run build
 - **Framer Motion** — purposeful animation only
 - **React Hook Form + Zod** — form state + validation
 - **Resend** — email delivery (optional; see §7)
-- **Supabase** — was the job board's data source (REST API, plain `fetch`, no
-  client SDK). ⚠️ **Currently unused by any live page** — the board is a hosted
-  embed now and the Supabase board is parked in `app/_archive/`. See §6.
+- **Sanity** — optional, not connected. Jobs are files in `content/jobs/`; Sanity
+  can add to them if it is ever set up (`studio/`). See §6.
 - **lucide-react** — icons
 
 ---
@@ -84,7 +83,7 @@ Defined in [`app/globals.css`](app/globals.css) under `@theme`.
    (`variant="onDark"`) and the secondary is `outlineOnDark`. Putting an `action`
    button next to a white one on navy inverts the hierarchy you meant.
 2. **Sharp 90° corners everywhere** — enforced globally via `* { border-radius: 0 }`.
-   Never add `rounded-*` classes.
+   Never add `rounded-*` classes. One exception: `.job-round` on the job board (§6).
 3. **60/30/10** — ~60% white/surface, ~30% deep blue + neutrals, ~10% action blue.
 4. Contrast is verified: white on `#006dc1` = 5.31:1 (AA), on `#005597` = 7.65:1 (AAA).
    **Blue text on white must use `#005597`**, never `#006dc1` at small sizes.
@@ -128,19 +127,14 @@ app/
   payroll/                Flagship service page (deepest)
   recruitment/            Service pitch → leads into jobs
   consulting/             Service page  ⚠️ placeholder content
-  jobs/                   Job board — a single <iframe> of the hosted
-                          Manatal careers page (see §6)
-  submit-cv/              Speculative CV → talent pool. ⚠️ ORPHANED but live:
-                          every "Submit your CV" CTA now points at /jobs,
-                          because the careers embed takes a CV as part of an
-                          application and has no separate speculative route.
-                          Route and form still work; still in sitemap.ts.
+  jobs/                   Job board — list with search (§6)
+  jobs/[slug]/            Job detail + apply form + JobPosting schema
+  submit-cv/              Speculative CV → talent pool. Every "Submit your CV"
+                          CTA lands here.
   about/ contact/         Trust + lead capture
   api/apply/route.ts      Application + CV upload → email
   api/contact/route.ts    Enquiry → email
-  api/revalidate/route.ts Webhook: refresh the job board cache (⚠️ archived board only)
-  _archive/               ⚠️ Parked, NOT routed (underscore = private folder).
-                          The Supabase job board — see app/_archive/README.md
+  api/revalidate/route.ts Webhook: refresh the job board cache (optional)
   sitemap.ts robots.ts not-found.tsx
 
 components/
@@ -148,17 +142,23 @@ components/
   home/      Hero, TrustStrip, ServicePillars, WhyRimaya, CandidateBand,
              Testimonials (official Trustpilot TrustBoxes only)
   sections/  PageHero, FeatureCards, CTASection   ← reusable across pages
-  jobs/      JobCard, JobsExplorer (client filters), ApplicationForm (client)
+  jobs/      JobsExplorer (client: search + list), JobRow, JobActions, JobBody,
+             ApplicationForm (client), JobCard (dormant CandidateBand only)
   contact/   ContactForm (client, reads ?intent=)
   ui/        Button, Container, Logo, Reveal, SectionHeading, SocialIcons,
              TrustBox (any Trustpilot template — collector or reviews)
 
 lib/
   site.ts    Company details, nav, services   ⚠️ contains TODO placeholders
-  supabase.ts Tiny typed REST read helper (Next fetch cache + `jobs` tag)
-  jobs.ts    `Job` type + DB-row → Job mapping + getJobs()/getJob()
+  sanity.ts  Tiny typed query helper (optional; Next fetch cache + `jobs` tag)
+  jobs.ts    `Job` type + getJobs()/getJob(), reading `content/jobs/`. Server only
   email.ts   Email delivery + HTML escaping
   utils.ts   cn() class helper
+
+content/jobs/ One text file per vacancy. How-to in its README.txt.
+
+studio/      The Sanity job editor (optional, not deployed). ⚠️ Its own package: it needs a newer React
+             than the site, so never merge its dependencies into the root.
 ```
 
 ### The homepage conversion spine (order is deliberate)
@@ -179,34 +179,20 @@ lib/
 
 ## 6. Content management
 
-- **Jobs** → **not in this repo.** `/jobs` is a single `<iframe>` of the hosted
-  careers page at `https://rimaya.careers-page.com/?include_header=true`
-  (Manatal). Vacancies, search, the detail view and the whole apply flow all
-  live inside that frame and are managed in Manatal, not here. Adding a role
-  needs no deploy.
-  - **No `PageHero` on `/jobs`** — `include_header=true` means the embed brings
-    its own header and hero banner, so ours would stack a second hero on top of
-    theirs. The page is the frame plus the "Hiring instead?" CTA.
-  - ⚠️ **The frame height is fixed at 1000px, and taller is worse.** The embed
-    sends no resize message (no `postMessage`, no iframe-resizer in its markup),
-    so it can't self-size — and its layout is pinned to the frame: measured, its
-    content is always `frame height + ~600px` of min-height filler and its
-    "Powered by Manatal" footer. Every extra pixel of frame is an extra pixel of
-    blank white, and there's an inner scrollbar either way. 1000px hugs the real
-    content (hero · search · vacancy list) at desktop and phone widths. Only
-    raise it if the vacancy list itself outgrows the space.
-  - **SEO:** individual vacancies are indexed on `rimaya.careers-page.com`, not
-    under our domain. `sitemap.ts` lists `/jobs` only, and we no longer emit
-    `JobPosting` structured data — the embed's own pages carry it (§9).
-  - ⚠️ **The previous Supabase-backed board is parked, not deleted**, in
-    `app/_archive/supabase-job-board/` — an underscore-prefixed folder is opted
-    out of routing, so it keeps compiling without serving. `lib/jobs.ts`,
-    `lib/supabase.ts`, `components/jobs/*` and `app/api/revalidate` are all
-    still present and untouched; they just have no live caller. Three places
-    were unlinked so nothing pointed at the now-dead `/jobs/[slug]` routes, each
-    marked `NOTE: archived job board`: the recruitment page teaser, the
-    `/submit-cv` live count, and the sitemap's per-job URLs. **Read
-    `app/_archive/README.md` before restoring or deleting any of it.**
+- **Jobs** → one text file per job in `content/jobs/`; push to publish, delete the
+  file to remove. Steps: [`content/jobs/README.txt`](content/jobs/README.txt).
+  - The file name is the URL. A missing required detail **fails the build on
+    purpose**, so a broken job never goes live.
+  - ⚠️ **The board deliberately ignores the design system.** The client asked for
+    the look of the hosted Manatal board it replaced: `#1976d2`, 8px corners
+    (`.job-round`), Refer / Apply now. Don't restyle it, and don't copy that
+    styling elsewhere.
+  - "Refer" opens the visitor's own email app. Applications are emailed (§7) and
+    stored nowhere.
+  - **Optional Sanity editor** (`studio/`): built so the owner can post jobs
+    without us, but not connected. With `SANITY_PROJECT_ID` set, its jobs join
+    the same list. A failed Sanity request throws on purpose (`lib/sanity.ts`),
+    so Next keeps serving the last good board. ⚠️ Its dataset is public.
 - **Company details** → edit [`lib/site.ts`](lib/site.ts).
 - **Testimonials / Trustpilot** → the section is built **only** from official
   Trustpilot TrustBoxes (`components/ui/TrustBox.tsx`), configured in
@@ -234,22 +220,22 @@ lib/
 Both routes validate **server-side**, use a **honeypot** (`company` field) for spam,
 and return clear errors.
 
-- `POST /api/apply` — multipart. CV: PDF/DOC/DOCX, **max 5MB**, type+size checked on
-  the server. Emails the recruiter **with the CV attached**. Its only live
-  caller is `/submit-cv` (`ApplicationForm` with `speculative`). The form also
+- `POST /api/apply` — multipart. CV: PDF/DOC/DOCX, **max 4MB** (Vercel caps
+  request bodies at 4.5MB), type+size checked on
+  the server. Emails the recruiter **with the CV attached**. Called by
+  `ApplicationForm` from job pages and, with `speculative`, from `/submit-cv`. The form also
   collects location, current title, right-to-work status, notice period and
   LinkedIn, folded into the `message` field so the email route needed no change.
-  ⚠️ `ApplicationForm`'s non-speculative mode (a dummy submit that validates and
-  sends nothing) now has **no caller** — job applications happen inside the
-  careers embed (§6). It's kept for the archived board; don't wire it to
-  candidates without replacing `submitDummy()`.
 - `POST /api/contact` — JSON enquiry. Carries optional qualifying fields
   (`organisation`, `phone`, `headcount`) so an enquiry arrives priceable.
   ⚠️ The **honeypot owns the field name `company`** — the real company field is
   `organisation`. Don't rename either without changing both sides.
 
-**Without `RESEND_API_KEY`, submissions are logged to the server console** so the flow
-works in development. With a key, they email `RIMAYA_INBOX`. Copy `.env.example` →
+**Without `RESEND_API_KEY`, submissions are logged to the server console in
+development; in production the form shows an error** rather than a false success. With a key, they email `RIMAYA_INBOX`.
+**Until the key is set, job pages and `/submit-cv` show "Apply by email"** (a
+`mailto:` to `site.email`) instead of the form: `components/jobs/ApplySection.tsx`.
+The form returns on the first deploy with the key. Copy `.env.example` →
 `.env.local`. A lead that goes nowhere is lost business — never break delivery.
 
 ---
@@ -299,9 +285,7 @@ iOS composites transparency onto black.
 ## 9. SEO & accessibility (already wired — keep it)
 
 - Per-page `metadata` via the Next metadata API (never manual `<head>` tags).
-- Structured data: **Organization** (home). ⚠️ **JobPosting is no longer
-  emitted** — vacancies live in the careers embed and are marked up on its own
-  domain (§6). The code that emitted it is in `app/_archive/`.
+- Structured data: **Organization** (home), **JobPosting** (each job page).
 - `sitemap.ts` + `robots.ts` — driven by `lib/site.ts` `url`.
 - Semantic HTML, labelled form fields, visible focus rings, 44px touch targets,
   alt text on meaningful images (decorative images use `alt="" aria-hidden`).
@@ -323,10 +307,7 @@ Search for `TODO` and `NOTE`.
 | Payroll scope — confirm full B2B bureau vs narrower | `app/payroll/page.tsx` | 🟠 |
 
 **Open decisions:** hero CTA balance (business primary — flip if candidates are the
-bigger volume play); **job board — hosted Manatal embed (current, on trial) vs the
-Supabase board in `app/_archive/`.** The client asked to try the embed and keep the
-old board parked so it can be switched back; until that's settled, don't delete
-either side.
+bigger volume play).
 
 ---
 
@@ -386,13 +367,9 @@ either side.
    children, so a real mismatch inside the tree still surfaces. Don't spread it
    onto other elements to silence warnings — that hides genuine bugs.
 
-13. **A taller iframe doesn't fix a cut-off embed.** The careers embed's own
-   layout is pinned to the frame height (content = frame + ~600px), so growing
-   the frame only adds blank white and keeps the inner scrollbar. Measure the
-   embedded page at several viewport heights before changing the number — see §6.
-   ⚠️ Also: **Playwright's `fullPage: true` screenshots capture cross-origin
-   iframes as blank.** The frame is really there; use viewport screenshots
-   (scroll + capture) to verify an embed, or you'll "fix" a bug that isn't one.
+13. **Playwright's `fullPage: true` screenshots capture cross-origin iframes as
+   blank.** The frame is really there; use viewport screenshots (scroll +
+   capture) to verify an embed, or you'll "fix" a bug that isn't one.
 
 ### Verifying visually
 Screenshots via Playwright driving system Edge/Chrome (`channel: "msedge"`, no browser
@@ -419,11 +396,10 @@ Environment Variables), matching `.env.example`:
 
 | Variable | Consequence if missing |
 | --- | --- |
-| `RESEND_API_KEY` | ⚠️ **Forms silently stop emailing.** Submissions fall back to a server-console log — fine in dev, invisible in production. A lead that goes nowhere is lost business (§7). |
+| `RESEND_API_KEY` | ⚠️ **Forms stop working.** Visitors see an error and the enquiry is not delivered. A lead that goes nowhere is lost business (§7). |
 | `RIMAYA_INBOX` | Enquiries and applications have nowhere to land. |
 | `RIMAYA_FROM` | Must be a **verified** Resend sender for the real domain, or delivery fails. |
-| `NEXT_PUBLIC_SUPABASE_URL` + `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Nothing today — no live page reads Supabase since the board became an embed (§6). Keep them set so the archived board still works if it's restored. |
-| `REVALIDATE_SECRET` | Optional, and unused while the board is an embed. |
+| `SANITY_PROJECT_ID`, `SANITY_DATASET`, `REVALIDATE_SECRET` | Nothing. Only for the optional Sanity editor (§6). |
 
 ⚠️ **`lib/site.ts` → `url` drives `sitemap.ts`, `robots.ts`, and `metadataBase`.**
 A wrong domain there ships wrong canonical URLs and a wrong sitemap — see §10.

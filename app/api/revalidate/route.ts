@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
-import { JOBS_CACHE_TAG } from "@/lib/supabase";
+import { JOBS_CACHE_TAG } from "@/lib/sanity";
 
 /**
  * On-demand refresh of the job board.
  *
- * Every Supabase read is tagged `jobs` and refreshes on a timer anyway, so
- * this is an accelerator, not a requirement: point a Supabase Database Webhook
- * (Database → Webhooks → on INSERT/UPDATE/DELETE of `public.jobs`) at
+ * Every Sanity read is tagged `jobs` and refreshes on a timer anyway, so this
+ * is an accelerator, not a requirement: point a Sanity webhook (sanity.io/manage
+ * → API → Webhooks, on create/update/delete of `_type == "job"`) at
  * `POST /api/revalidate?secret=…` and a role you publish is live within
  * seconds instead of at the next timed refresh.
  *
